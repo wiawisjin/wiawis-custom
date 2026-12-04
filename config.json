@@ -916,7 +916,7 @@
         "name": "UD 카본",
         "type": "texture",
         "texture": "textures/ud-carbon.png",
-        "brightness": 1.6,
+        "brightness": 1.0,
         "fallbackHex": "#2a2a2a",
         "swatch": "repeating-linear-gradient(115deg,#1c1c1c 0px,#3a3a3a 2px,#141414 4px)"
       }
@@ -1832,7 +1832,7 @@
     }
   },
   "background": "#faf8f4",
-  "version": "1.9.4",
+  "version": "1.9.7",
   "buildDate": "2026-09-11T10:00:00+09:00",
   "_blankSlots": {
     "_comment": "빈 번호 - 나중에 채울 자리. 채워지면 paint-{n}/decal-{n} id로 추가",

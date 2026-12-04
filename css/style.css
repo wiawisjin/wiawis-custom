@@ -994,3 +994,13 @@
 @supports (overflow: clip){ #wiawis-custom{overflow-x:clip;} }
 /* 크롬·홀로그램 유광 전용 안내 */
 #wiawis-custom .logo-gloss-note{margin:10px 0 0;padding:9px 12px;background:#f5f5f7;border-radius:10px;font-size:.78rem;color:#48484a;line-height:1.5;}
+
+/* [v1.9.5] 카본 무늬 컬러 재도장 안내 */
+#wiawis-custom .carbon-repaint-note{position:relative;margin:0 0 16px;padding:10px 12px 10px 34px;background:#f5f5f7;border-radius:10px;font-size:.78rem;color:#48484a;line-height:1.55;word-break:keep-all;}
+#wiawis-custom .carbon-repaint-note::before{content:"!";position:absolute;left:12px;top:11px;width:16px;height:16px;border-radius:50%;background:#1d1d1f;color:#fff;font-size:11px;font-weight:700;line-height:16px;text-align:center;}
+#wiawis-custom .summary-group .carbon-repaint-note{margin:10px 0 0;}
+/* [v1.9.5] 갤러리 B안: 사진만 둥글게, 제목은 박스 없이 아래 + 제목과 간격 */
+#wiawis-custom .intro-gallery .intro-h2{margin-bottom:36px;}
+#wiawis-custom .intro-gallery-item{background:transparent;border-radius:0;overflow:visible;}
+#wiawis-custom .intro-gallery-item a{display:block;border-radius:12px;overflow:hidden;}
+#wiawis-custom .intro-gallery-item figcaption{padding:12px 4px 0;color:#333;font-weight:500;}
