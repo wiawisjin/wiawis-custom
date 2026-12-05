@@ -16,8 +16,9 @@ body {
 
 .top { background: #111; color: #fff; position: sticky; top: 0; z-index: 10; }
 .top-in { max-width: 1080px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.brand { font-size: 18px; letter-spacing: .02em; }
-.brand span { font-weight: 500; opacity: .8; margin-left: 6px; }
+.brand { font-size: 18px; letter-spacing: .02em; display: flex; align-items: center; gap: 12px; }
+.brand-logo { height: 18px; width: auto; display: block; }
+.brand span { font-weight: 500; opacity: .8; }
 .who { display: flex; align-items: center; gap: 10px; font-size: 15px; }
 .tabs { max-width: 1080px; margin: 0 auto; padding: 0 12px; display: flex; gap: 4px; overflow-x: auto; }
 .tabs a {
@@ -63,7 +64,8 @@ input:focus, select:focus { outline: none; border-color: var(--ink); }
 
 /* 로그인 */
 .login { max-width: 420px; margin: 8vh auto 0; }
-.login .brand-big { font-size: 28px; font-weight: 800; margin-bottom: 4px; }
+.login .brand-big { margin-bottom: 10px; }
+.login .brand-big img { height: 26px; width: auto; display: block; }
 .login .btn { width: 100%; margin-top: 22px; }
 .msg { margin-top: 14px; padding: 12px 14px; border-radius: 10px; font-weight: 600; }
 .msg.err { background: #fdecea; color: var(--danger); }

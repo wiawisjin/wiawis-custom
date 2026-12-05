@@ -149,7 +149,7 @@
     document.querySelector('.top').hidden = true;
     view.innerHTML =
       '<form class="login card" id="f-login" autocomplete="on">' +
-        '<div class="brand-big">WIAWIS</div><div>커스텀 갤러리 관리</div>' +
+        '<div class="brand-big"><img src="logo-black.svg" alt="WIAWIS"></div><div>커스텀 갤러리 관리</div>' +
         '<label class="f" for="l-id">아이디</label><input type="text" id="l-id" autocomplete="username" required autocapitalize="off">' +
         '<label class="f" for="l-pw">비밀번호</label><input type="password" id="l-pw" autocomplete="current-password" required>' +
         '<button class="btn big" type="submit">로그인</button>' +
