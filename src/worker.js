@@ -24,6 +24,8 @@ const LOCK_MINUTES = 10;
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 const MODELS = ['WAWS', 'RADICAL', '기타'];
 const STATUSES = ['published', 'hidden', 'trash'];
+// 최신순: 날짜가 같으면 새로 등록한 글 → 기존 갤러리의 최신 글(번호 큰 순) → 등록 순
+const ORDER_LATEST = "ORDER BY date DESC, (source IS NULL) DESC, CAST(substr(source, 5) AS INTEGER) DESC, id DESC";
 const OLD_SITE_DEFAULT = 'https://www.wiawis.com';
 const OLD_LIST_PATH = '/bikes/kr/bikesCustom/gallery.do';
 const OLD_VIEW_PATH = (id) => `/bikes/kr/bikesCustom/gallery/${id}/view.do`;
@@ -152,7 +154,7 @@ async function apiPublicList(url, env) {
   const limit = Math.min(48, Math.max(1, parseInt(url.searchParams.get('limit') || '12', 10) || 12));
   const where = model && MODELS.includes(model) ? "status = 'published' AND model = ?" : "status = 'published'";
   const binds = model && MODELS.includes(model) ? [model] : [];
-  const rows = await env.DB.prepare(`SELECT * FROM items WHERE ${where} ORDER BY date DESC, id DESC LIMIT ? OFFSET ?`)
+  const rows = await env.DB.prepare(`SELECT * FROM items WHERE ${where} ${ORDER_LATEST} LIMIT ? OFFSET ?`)
     .bind(...binds, limit, offset).all();
   const total = await env.DB.prepare(`SELECT COUNT(*) AS n FROM items WHERE ${where}`).bind(...binds).first('n');
   return json({ items: rows.results.map((r) => publicItem(r, url.origin)), total, offset, limit }, 200,
@@ -358,7 +360,7 @@ async function apiItems(req, env, user, url, id, action) {
     if (model) { where.push('model = ?'); binds.push(model); }
     if (q) { where.push('title LIKE ?'); binds.push(`%${q}%`); }
     const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
-    const rows = await env.DB.prepare(`SELECT * FROM items ${w} ORDER BY date DESC, id DESC LIMIT ? OFFSET ?`).bind(...binds, limit, offset).all();
+    const rows = await env.DB.prepare(`SELECT * FROM items ${w} ${ORDER_LATEST} LIMIT ? OFFSET ?`).bind(...binds, limit, offset).all();
     const total = await env.DB.prepare(`SELECT COUNT(*) AS n FROM items ${w}`).bind(...binds).first('n');
     const counts = await env.DB.prepare('SELECT status, COUNT(*) AS n FROM items GROUP BY status').all();
     return json({ items: rows.results.map((r) => adminItem(r, origin)), total, counts: Object.fromEntries(counts.results.map((c) => [c.status, c.n])) });
@@ -452,7 +454,7 @@ async function apiLogs(url, env) {
 }
 
 async function apiExport(url, env, user) {
-  const rows = await env.DB.prepare('SELECT * FROM items ORDER BY date DESC, id DESC').all();
+  const rows = await env.DB.prepare(`SELECT * FROM items ${ORDER_LATEST}`).all();
   await addLog(env, user.id, 'export', null, { items: rows.results.length });
   const data = {
     exported_at: nowIso(),
