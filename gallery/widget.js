@@ -1,5 +1,5 @@
 /*!
- * WIAWIS 커스텀 갤러리 위젯 v1.10.0
+ * WIAWIS 커스텀 갤러리 위젯 v1.10.1
  *
  * 어디에 붙이든 같은 갤러리를 보여 줍니다. 데이터는 이 파일이 있는 서버의 /api/gallery 에서 읽습니다.
  *
@@ -231,7 +231,7 @@
       src = source; cur = item;
       if (!fromNav) lastFocus = document.activeElement;
       titleEl.textContent = item.title || '';
-      modelEl.textContent = item.model || '';
+      modelEl.textContent = '';
       photos = item.photos && item.photos.length ? item.photos : [{ full: item.thumb, thumb: item.thumb }];
       index = 0;
       mainImg.src = photos[0].full;
@@ -270,9 +270,9 @@
       '<section class="wgx">' +
         '<h2 class="wgx-h">' + esc(opts.title || 'CUSTOM GALLERY') + '</h2>' +
         '<p class="wgx-sub">' + esc(opts.subtitle || '커스텀으로 제작된 디자인을 만나보세요.') + '</p>' +
-        '<div class="wgx-filter" role="group" aria-label="모델 선택">' +
-          ['', ].concat(models).map(function (m) { return '<button type="button" data-m="' + esc(m) + '">' + (m || '전체') + '</button>'; }).join('') +
-        '</div>' +
+        (opts.filter ? '<div class="wgx-filter" role="group" aria-label="모델 선택">' +
+          [''].concat(models).map(function (m) { return '<button type="button" data-m="' + esc(m) + '">' + (m || '전체') + '</button>'; }).join('') +
+        '</div>' : '') +
         '<div class="wgx-grid" aria-live="polite"></div>' +
         '<button type="button" class="wg-more" hidden>디자인 더 보기</button>' +
       '</section>';
@@ -299,7 +299,7 @@
     }
     function load(model) {
       src = new Source(model); shown = 0;
-      var btns = filter.querySelectorAll('button');
+      var btns = filter ? filter.querySelectorAll('button') : [];
       for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('on', btns[i].getAttribute('data-m') === model);
       grid.innerHTML = '<p class="wgx-empty">불러오는 중…</p>';
       more.hidden = true;
@@ -314,7 +314,7 @@
         grid.innerHTML = '<p class="wgx-empty">갤러리를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</p>';
       });
     }
-    filter.addEventListener('click', function (e) {
+    if (filter) filter.addEventListener('click', function (e) {
       var b = e.target.closest('button[data-m]'); if (b) load(b.getAttribute('data-m'));
     });
     more.addEventListener('click', function () {
@@ -444,7 +444,8 @@
       var el = document.getElementById((script && script.getAttribute('data-target')) || 'wiawis-gallery');
       if (el) mountPage(el, {
         title: script && script.getAttribute('data-title'),
-        subtitle: script && script.getAttribute('data-subtitle')
+        subtitle: script && script.getAttribute('data-subtitle'),
+        filter: script && script.getAttribute('data-filter') === 'on'
       });
     }
   }

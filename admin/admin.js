@@ -171,13 +171,9 @@
         '<a class="btn ghost sm" href="/api/admin/export" download>전체 백업 받기</a>' +
         '<a class="btn big" href="#/new">+ 새 글 등록</a></div>' +
       '<div class="filters" id="filters"></div>' +
-      '<div class="tools"><select id="f-model" aria-label="모델"><option value="">모든 모델</option>' +
-        MODELS.map(function (m) { return '<option>' + m + '</option>'; }).join('') + '</select>' +
-        '<input type="search" id="f-q" placeholder="제목(색상 이름)으로 찾기" value="' + esc(listState.q) + '"></div>' +
+      '<div class="tools one"><input type="search" id="f-q" placeholder="제목(색상 이름)으로 찾기" value="' + esc(listState.q) + '"></div>' +
       '<div class="items" id="items"><div class="empty">불러오는 중…</div></div>' +
       '<div class="more" id="more"></div>';
-    document.getElementById('f-model').value = listState.model;
-    document.getElementById('f-model').addEventListener('change', function () { listState.model = this.value; loadList(true); });
     var qt;
     document.getElementById('f-q').addEventListener('input', function () {
       var v = this.value; clearTimeout(qt); qt = setTimeout(function () { listState.q = v; loadList(true); }, 300);
@@ -233,7 +229,7 @@
         (p ? '<img src="' + esc(p.thumbUrl) + '" alt="" loading="lazy">' : '<img alt="">') +
         '<div><div class="t">' + esc(it.title || '(제목 없음)') + '</div>' +
         '<div class="m"><span class="badge ' + it.status + '">' + STATUS_LABEL[it.status] + '</span>' +
-        '<span>' + esc(modelLabel(it.model)) + '</span><span>' + esc(it.date) + '</span><span>사진 ' + it.photos.length + '장</span>' +
+        '<span>' + esc(it.date) + '</span><span>사진 ' + it.photos.length + '장</span>' +
         (it.source ? '<span>기존 갤러리 #' + esc(it.source.replace('old:', '')) + '</span>' : '') + '</div></div>' +
         '<div class="acts">' + acts + '</div></div>';
     }).join('');
@@ -278,13 +274,9 @@
           '<div class="photos" id="photos"></div>' +
           '<label class="f" for="e-title">② 제목 (색상 이름)</label>' +
           '<input type="text" id="e-title" maxlength="120" placeholder="예: 펄화이트 / 미디엄 블루" value="' + esc(it.title) + '">' +
-          '<label class="f">③ 모델</label><div class="choice" id="e-model">' +
-            ['WAWS', 'RADICAL', '기타', ''].map(function (m) {
-              return '<label><input type="radio" name="model" value="' + m + '"' + (it.model === m ? ' checked' : '') + '>' + modelLabel(m) + '</label>';
-            }).join('') + '</div>' +
-          '<label class="f" for="e-date">④ 날짜 <span style="font-weight:500;color:#555">— 최신 날짜가 앞에 나옵니다</span></label>' +
+          '<label class="f" for="e-date">③ 날짜 <span style="font-weight:500;color:#555">— 최신 날짜가 앞에 나옵니다</span></label>' +
           '<input type="date" id="e-date" value="' + esc(it.date) + '" style="max-width:260px">' +
-          '<label class="f">⑤ 공개 여부</label><div class="choice">' +
+          '<label class="f">④ 공개 여부</label><div class="choice">' +
             '<label><input type="radio" name="status" value="published"' + (it.status !== 'hidden' ? ' checked' : '') + '>공개</label>' +
             '<label><input type="radio" name="status" value="hidden"' + (it.status === 'hidden' ? ' checked' : '') + '>숨김 (홈페이지에 안 보임)</label>' +
           '</div>' +
@@ -308,7 +300,6 @@
         if (!ok.length) { toast('사진을 1장 이상 올려 주세요.', true); return; }
         var body = {
           title: document.getElementById('e-title').value,
-          model: (document.querySelector('input[name=model]:checked') || {}).value || '',
           date: document.getElementById('e-date').value,
           status: document.querySelector('input[name=status]:checked').value,
           photos: ok.map(function (p) { return { full: p.full, thumb: p.thumb, w: p.w, h: p.h }; })
@@ -366,7 +357,7 @@
     setTabs('import');
     view.innerHTML =
       '<h1>기존 갤러리 가져오기</h1>' +
-      '<p class="help">현재 홈페이지(wiawis.com) 커스텀 갤러리의 글과 사진을 이곳으로 옮깁니다. 이미 가져온 글은 건너뛰니 여러 번 눌러도 괜찮습니다. 가져온 글은 "미분류"로 들어오니, 목록에서 모델을 정해 주세요.</p>' +
+      '<p class="help">현재 홈페이지(wiawis.com) 커스텀 갤러리의 글과 사진을 이곳으로 옮깁니다. 이미 가져온 글은 건너뛰니 여러 번 눌러도 괜찮습니다.</p>' +
       '<div class="row"><button class="btn big" id="btn-scan">① 기존 갤러리 목록 읽기</button>' +
       '<button class="btn big" id="btn-run" disabled>② 새 글 모두 가져오기</button>' +
       '<button class="btn ghost" id="btn-stop" hidden>멈추기</button></div>' +
