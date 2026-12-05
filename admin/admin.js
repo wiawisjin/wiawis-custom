@@ -128,7 +128,8 @@
     if (h === '#/list') return viewList();
     if (h === '#/new') return viewEdit(null);
     if ((m = h.match(/^#\/edit\/(\d+)$/))) return viewEdit(+m[1]);
-    if (h === '#/import') return viewImport();
+    // 기존 갤러리 가져오기: 이전 완료로 메뉴에서 뺌. 기존 홈페이지가 닫히기 전까지 마스터만 주소(#/import)로 열 수 있음
+    if (h === '#/import') return me.role === 'master' ? viewImport() : go('#/list');
     if (h === '#/logs') return viewLogs();
     if (h === '#/users') return viewUsers();
     if (h === '#/password') return viewPassword();
