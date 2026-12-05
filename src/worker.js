@@ -167,8 +167,21 @@ async function apiPublicItem(id, url, env) {
   return json(publicItem(row, url.origin), 200, { ...PUBLIC_CORS, 'Cache-Control': 'public, max-age=60' });
 }
 
-async function serveMedia(key, req, env) {
+// 사진은 파일 이름이 바뀌지 않으므로(새로 올리면 새 이름) Cloudflare 서버 캐시에 1년 보관
+// ※ Cloudflare 캐시는 workers.dev 주소에서는 동작하지 않고, custom.wiawis.com 같은 회사 도메인 연결 후 적용됨
+async function serveMedia(key, req, env, ctx) {
   if (!/^p\/[\w./-]+$/.test(key) || key.includes('..')) return new Response('Not found', { status: 404 });
+  const cache = caches.default;
+  const cacheKey = new Request(new URL(req.url).origin + '/media/' + key, { method: 'GET' });
+  if (req.method === 'GET' && !req.headers.get('If-None-Match')) {
+    const hit = await cache.match(cacheKey);
+    if (hit) return hit;
+  }
+  const res = await serveMediaFromR2(key, req, env);
+  if (req.method === 'GET' && res.status === 200 && ctx) ctx.waitUntil(cache.put(cacheKey, res.clone()));
+  return res;
+}
+async function serveMediaFromR2(key, req, env) {
   const obj = await env.MEDIA.get(key, { onlyIf: req.headers });
   if (!obj) return new Response('Not found', { status: 404 });
   const headers = new Headers({
@@ -554,12 +567,12 @@ async function handleApi(req, env, url) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     try {
       if (url.pathname.startsWith('/api/')) return await handleApi(req, env, url);
       if (url.pathname.startsWith('/media/') && (req.method === 'GET' || req.method === 'HEAD')) {
-        return await serveMedia(decodeURIComponent(url.pathname.slice(7)), req, env);
+        return await serveMedia(decodeURIComponent(url.pathname.slice(7)), req, env, ctx);
       }
       return env.ASSETS.fetch(req);
     } catch (err) {
