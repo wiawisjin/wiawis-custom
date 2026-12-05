@@ -1,5 +1,5 @@
 /*!
- * WIAWIS 커스텀 갤러리 위젯 v1.10.1
+ * WIAWIS 커스텀 갤러리 위젯 v1.10.2
  *
  * 어디에 붙이든 같은 갤러리를 보여 줍니다. 데이터는 이 파일이 있는 서버의 /api/gallery 에서 읽습니다.
  *
@@ -42,7 +42,9 @@
     '.wgx-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:28px 18px;margin:0 0 36px}',
     '.wgx-item{margin:0}',
     '.wgx-item a{display:block;border-radius:12px;overflow:hidden;background:#f2f2f4}',
-    '.wgx-item img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;transition:transform .3s}',
+    '.wgx-item img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block;transition:transform .3s}',
+    /* 커스터마이저 소개 화면 카드도 사진 비율(3:2)에 맞춤 — 바퀴 끝이 잘리지 않게 */
+    '#wiawis-custom .intro-gallery-item img{aspect-ratio:3/2}',
     '.wgx-item a:hover img{transform:scale(1.04)}',
     '.wgx-item figcaption{padding:12px 4px 0;font-size:.95rem;font-weight:500;color:#333;text-align:center;word-break:keep-all}',
     '.wgx-empty{grid-column:1/-1;text-align:center;color:#999;padding:48px 0}',

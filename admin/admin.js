@@ -9,6 +9,11 @@
   // 목록용: 고해상도 화면에서도 선명하게
   var THUMB_MAX = 900;
   var THUMB_QUALITY = 0.85;
+  // 사진 가이드: 갤러리 목록 카드·레이어가 3:2 이므로 대표 사진은 3:2 로 맞춤
+  var GUIDE_RATIO = 3 / 2;
+  var GUIDE_TOLERANCE = 0.03;   // 3% 이내면 맞는 것으로 봄
+  var GUIDE_MIN_WIDTH = 1280;
+  function ratioOk(w, h) { return !w || !h || Math.abs(w / h - GUIDE_RATIO) / GUIDE_RATIO <= GUIDE_TOLERANCE; }
   var STATUS_LABEL = { published: '공개', hidden: '숨김', trash: '휴지통' };
   var ACTION_LABEL = {
     login: '로그인', logout: '로그아웃', login_fail: '로그인 실패', password_change: '비밀번호 변경',
@@ -269,7 +274,15 @@
         '<h1>' + (id ? '글 수정' : '새 글 등록') + '</h1>' +
         '<div class="card">' +
           '<label class="f">① 사진 <span style="font-weight:500;color:#555">— 첫 번째 사진이 목록에 대표로 나옵니다</span></label>' +
+          '<div class="guide">' +
+            '<div class="guide-fig" aria-hidden="true"><span>3 : 2</span></div>' +
+            '<div><b>권장 사진: 가로 1280 × 세로 853px 이상, 3:2 비율</b> (예: 1280×853, 1500×1000, 1920×1280)' +
+            '<ul><li><b>대표 사진(첫 번째)</b>은 갤러리 목록에 3:2 그대로 보입니다. 비율이 다르면 양옆이나 위아래가 잘릴 수 있어요.</li>' +
+            '<li>포토샵 가이드에 맞춰 바퀴 끝·프레임 크기를 맞춘 뒤 3:2로 잘라서 올려 주세요.</li>' +
+            '<li>본문 사진은 비율 자유 · JPG·PNG·WEBP · 올리면 자동으로 고화질 WEBP로 바뀌어 저장됩니다.</li></ul></div>' +
+          '</div>' +
           '<div class="drop" id="drop" tabindex="0" role="button">여기를 눌러 사진 고르기<small>또는 사진을 끌어다 놓으세요 · 여러 장 한 번에 가능</small></div>' +
+          '<div class="msg info" id="ratio-warn" hidden></div>' +
           '<input type="file" id="file" accept="image/jpeg,image/png,image/webp" multiple hidden>' +
           '<div class="photos" id="photos"></div>' +
           '<label class="f" for="e-title">② 제목 (색상 이름)</label>' +
@@ -330,11 +343,20 @@
       box.innerHTML = state.photos.map(function (p, i) {
         return '<div class="ph' + (i === 0 ? ' first' : '') + (p.loading ? ' loading' : '') + (p.error ? ' error' : '') + '" data-msg="' + (p.loading ? '올리는 중…' : '') + '">' +
           '<img src="' + esc(p.url) + '" alt="">' + (i === 0 ? '<span class="cap">대표</span>' : '') +
+          (p.w && !p.loading ? '<span class="dim' + (i === 0 && !ratioOk(p.w, p.h) ? ' bad' : '') + '">' + p.w + '×' + p.h + (i === 0 && !ratioOk(p.w, p.h) ? ' · 3:2 아님' : '') + '</span>' : '') +
           (p.error ? '<span class="cap" style="background:#c62828">실패</span>' : '') +
           '<div class="bar"><button type="button" data-m="-1" aria-label="앞으로"' + (i === 0 ? ' disabled' : '') + '>←</button>' +
           '<button type="button" class="del" data-d aria-label="빼기">✕</button>' +
           '<button type="button" data-m="1" aria-label="뒤로"' + (i === state.photos.length - 1 ? ' disabled' : '') + '>→</button></div></div>';
       }).join('');
+      var warn = document.getElementById('ratio-warn'), first = state.photos[0];
+      if (warn) {
+        var msgs = [];
+        if (first && first.w && !first.loading && !ratioOk(first.w, first.h)) msgs.push('대표 사진이 3:2 비율이 아닙니다 (' + first.w + '×' + first.h + '). 갤러리 목록에서 가장자리가 잘려 보일 수 있어요. 3:2로 잘라서 다시 올리거나, 3:2 사진을 화살표로 맨 앞에 두세요.');
+        if (first && first.w && !first.loading && first.w < GUIDE_MIN_WIDTH) msgs.push('대표 사진의 가로가 ' + first.w + 'px 입니다. 1280px 이상이면 더 선명해요.');
+        warn.textContent = msgs.join(' ');
+        warn.hidden = !msgs.length;
+      }
       box.onclick = function (e) {
         var b = e.target.closest('button'); if (!b) return;
         var i = Array.prototype.indexOf.call(box.children, b.closest('.ph'));
