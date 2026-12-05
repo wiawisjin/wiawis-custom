@@ -1465,7 +1465,7 @@
     }).join('');
     return `
       <nav class="seg-nav" aria-label="커스텀 진행 단계">
-        <button type="button" class="seg-back crumb-link" data-goto-step="0">${esc(T('nav.back'))}</button>
+        <button type="button" class="seg-back crumb-link" data-goto-step="${Math.max(0, st - 1)}">${st <= 1 ? esc(T('nav.back')) : '‹ ' + esc(names[st - 2] || '')}</button>
         <div class="seg">${segs}</div>
       </nav>
     `;
@@ -2056,6 +2056,39 @@
 
   let _lastRenderedStep = null;   // 단계 전환 감지용
 
+  // [v1.10.7] 단계 이동 = 브라우저 방문 기록 한 칸
+  //  - 휴대폰·브라우저 뒤로가기 → 이전 단계 (소개 화면에서 뒤로가기는 원래대로 페이지 밖)
+  //  - 화면의 '이전' 버튼으로 바로 앞 단계에 가면 기록을 되돌림(history.back) → 기록이 쌓이지 않음
+  //  - 주소창은 바꾸지 않고, 홈페이지가 쓰는 기록 정보(state)는 그대로 둔 채 우리 값만 더함
+  const _stepHist = { stack: [], idx: 0 };
+  function _histState(extra) { return Object.assign({}, (history.state && typeof history.state === 'object') ? history.state : {}, extra); }
+  function syncStepHistory(step) {
+    const h = _stepHist;
+    if (!h.stack.length) {                                     // 첫 화면
+      h.stack = [step]; h.idx = 0;
+      try { history.replaceState(_histState({ wcStep: step, wcIdx: 0 }), ''); } catch (e) {}
+      return;
+    }
+    if (h.stack[h.idx] === step) return;                       // 같은 단계 (다시 그리기)
+    if (h.idx > 0 && h.stack[h.idx - 1] === step) {            // 바로 앞 단계로 → 기록 되돌림
+      h.idx -= 1;
+      history.back();
+      return;
+    }
+    h.stack = h.stack.slice(0, h.idx + 1).concat(step);        // 앞으로 / 건너뛰기 → 새 기록
+    h.idx = h.stack.length - 1;
+    try { history.pushState(_histState({ wcStep: step, wcIdx: h.idx }), ''); } catch (e) {}
+  }
+  window.addEventListener('popstate', (e) => {
+    const st = e.state;
+    if (!st || typeof st.wcStep !== 'number' || !state.config) return;   // 갤러리 레이어 등 다른 기록
+    if (st.wgLayer) return;
+    _stepHist.idx = typeof st.wcIdx === 'number' ? st.wcIdx : _stepHist.idx;
+    if (st.wcStep === state.currentStep) return;                          // '이전' 버튼으로 이미 이동한 경우
+    state.currentStep = st.wcStep;
+    render();   // render 가 단계 전환 시 맨 위로 스크롤함
+  });
+
   function render() {
     const container = document.getElementById('wiawis-custom');
     if (!container) return;
@@ -2064,6 +2097,7 @@
       state.selected.logo.finish = 'gloss';   // 크롬·홀로그램은 유광 전용
     }
     _lastRenderedStep = state.currentStep;
+    syncStepHistory(state.currentStep);
     
     // [v1.6.4] 색상 그리드 스크롤 위치 보존 (색 선택 시 초기화 방지)
     const _gridScroll = [...container.querySelectorAll('.color-grid')].map(el => el.scrollTop);

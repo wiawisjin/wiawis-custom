@@ -23,6 +23,7 @@ const MAX_FAILS = 5;
 const LOCK_MINUTES = 10;
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 const MODELS = ['WAWS', 'RADICAL', '기타'];
+const TRASH_DAYS = 30;              // 휴지통에 이 기간 넘게 있던 글은 매일 새벽 자동 영구 삭제
 const STATUSES = ['published', 'hidden', 'trash'];
 // 최신순: 날짜가 같으면 새로 등록한 글 → 기존 갤러리의 최신 글(번호 큰 순) → 등록 순
 const ORDER_LATEST = "ORDER BY date DESC, (source IS NULL) DESC, CAST(substr(source, 5) AS INTEGER) DESC, id DESC";
@@ -566,7 +567,25 @@ async function handleApi(req, env, url) {
   throw new HttpError(404, '없는 주소입니다.');
 }
 
+// 휴지통 자동 비우기 (wrangler.jsonc 의 triggers.crons 로 매일 실행)
+async function purgeTrash(env) {
+  await ensureSchema(env);
+  const cutoff = new Date(Date.now() - TRASH_DAYS * 86400e3).toISOString();
+  const rows = await env.DB.prepare("SELECT * FROM items WHERE status = 'trash' AND deleted_at IS NOT NULL AND deleted_at < ? LIMIT 200").bind(cutoff).all();
+  for (const row of rows.results) {
+    const keys = JSON.parse(row.photos || '[]').flatMap((p) => [p.full, p.thumb]);
+    if (keys.length) await env.MEDIA.delete(keys);
+    await env.DB.prepare("DELETE FROM items WHERE id = ? AND status = 'trash'").bind(row.id).run();
+    await addLog(env, 'system', 'item_auto_delete', row.id, { title: row.title, photos: keys.length / 2, source: row.source, days: TRASH_DAYS });
+  }
+  return rows.results.length;
+}
+
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(purgeTrash(env));
+  },
+
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     try {

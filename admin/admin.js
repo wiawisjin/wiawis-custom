@@ -19,7 +19,7 @@
     login: '로그인', logout: '로그아웃', login_fail: '로그인 실패', password_change: '비밀번호 변경',
     user_create: '사용자 추가', user_update: '사용자 수정', user_delete: '사용자 삭제',
     item_create: '글 등록', item_import: '기존 글 가져옴', item_update: '글 수정', item_trash: '휴지통으로 이동',
-    item_restore: '휴지통에서 복원', item_delete: '영구 삭제', export: '전체 내보내기'
+    item_restore: '휴지통에서 복원', item_delete: '영구 삭제', item_auto_delete: '휴지통 자동 비움(30일)', export: '전체 내보내기'
   };
 
   var me = null;
@@ -236,7 +236,8 @@
         '<div><div class="t">' + esc(it.title || '(제목 없음)') + '</div>' +
         '<div class="m"><span class="badge ' + it.status + '">' + STATUS_LABEL[it.status] + '</span>' +
         '<span>' + esc(it.date) + '</span><span>사진 ' + it.photos.length + '장</span>' +
-        (it.source ? '<span>기존 갤러리 #' + esc(it.source.replace('old:', '')) + '</span>' : '') + '</div></div>' +
+        (it.source ? '<span>기존 갤러리 #' + esc(it.source.replace('old:', '')) + '</span>' : '') +
+        (it.status === 'trash' && it.deleted_at ? '<span class="badge trash">' + Math.max(0, 30 - Math.floor((Date.now() - Date.parse(it.deleted_at)) / 86400000)) + '일 뒤 자동 삭제</span>' : '') + '</div></div>' +
         '<div class="acts">' + acts + '</div></div>';
     }).join('');
     more.innerHTML = listState.items.length < listState.total
@@ -250,7 +251,7 @@
       var it = listState.items.filter(function (x) { return String(x.id) === id; })[0];
       var req;
       if (a === 'hide' || a === 'show') req = api('/api/admin/items/' + id, { method: 'PUT', body: { status: a === 'hide' ? 'hidden' : 'published' } });
-      else if (a === 'trash') { if (!confirm('"' + (it.title || '제목 없음') + '" 글을 휴지통으로 옮길까요?\n휴지통에서 다시 복원할 수 있습니다.')) return; req = api('/api/admin/items/' + id + '/trash', { method: 'POST' }); }
+      else if (a === 'trash') { if (!confirm('"' + (it.title || '제목 없음') + '" 글을 휴지통으로 옮길까요?\n30일 안에는 휴지통에서 다시 복원할 수 있고, 30일이 지나면 자동으로 영구 삭제됩니다.')) return; req = api('/api/admin/items/' + id + '/trash', { method: 'POST' }); }
       else if (a === 'restore') req = api('/api/admin/items/' + id + '/restore', { method: 'POST' });
       else if (a === 'purge') { if (!confirm('"' + (it.title || '제목 없음') + '" 글과 사진을 영구 삭제할까요?\n되돌릴 수 없습니다.')) return; req = api('/api/admin/items/' + id, { method: 'DELETE' }); }
       b.disabled = true;

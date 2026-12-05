@@ -240,7 +240,7 @@
       render();
       layer.classList.add('on');
       document.documentElement.classList.add('wg-lock');
-      if (!pushed) { history.pushState({ wgLayer: 1 }, ''); pushed = true; }
+      if (!pushed) { history.pushState(Object.assign({}, (history.state && typeof history.state === 'object') ? history.state : {}, { wgLayer: 1 }), ''); pushed = true; }
       updateNav();
       if (!fromNav) btnClose.focus();
       // 마지막 항목이면 다음 목록을 미리 받아둠
