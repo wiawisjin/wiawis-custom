@@ -1,5 +1,5 @@
 /*!
- * WIAWIS 커스텀 갤러리 위젯 v1.10.2
+ * WIAWIS 커스텀 갤러리 위젯 v1.10.3
  *
  * 어디에 붙이든 같은 갤러리를 보여 줍니다. 데이터는 이 파일이 있는 서버의 /api/gallery 에서 읽습니다.
  *
@@ -261,6 +261,21 @@
     return { open: open, onMore: null };
   })();
 
+  // ---------- 숨은 관리자 입구 ----------
+  // 갤러리 제목을 3초 안에 5번 누르면 관리자 페이지를 새 탭으로 엽니다. (들어가도 로그인은 필요)
+  var SECRET_TAPS = 5, SECRET_WINDOW = 3000;
+  function secretEntry(el) {
+    if (!el || el.getAttribute('data-wg-secret')) return;
+    el.setAttribute('data-wg-secret', '1');
+    var taps = [];
+    el.addEventListener('click', function () {
+      var now = Date.now();
+      taps = taps.filter(function (t) { return now - t < SECRET_WINDOW; });
+      taps.push(now);
+      if (taps.length >= SECRET_TAPS) { taps = []; window.open(API + '/admin/', '_blank', 'noopener'); }
+    });
+  }
+
   // ---------- ① 갤러리 페이지 ----------
   function mountPage(el, opts) {
     injectCss();
@@ -279,6 +294,7 @@
         '<button type="button" class="wg-more" hidden>디자인 더 보기</button>' +
       '</section>';
     var grid = el.querySelector('.wgx-grid'), more = el.querySelector('.wg-more'), filter = el.querySelector('.wgx-filter');
+    secretEntry(el.querySelector('.wgx-h'));
 
     function card(it, isNew) {
       return '<figure class="wgx-item' + (isNew ? ' wg-added' : '') + '" data-id="' + it.id + '">' +
@@ -379,6 +395,7 @@
           : '<p class="intro-gallery-empty">등록된 갤러리가 없습니다.</p>';
       }
       var section = grid.parentNode;
+      secretEntry(section.querySelector('.intro-h2'));
       var link = section.querySelector('.intro-gallery-link');
       if (link) link.parentNode.removeChild(link);
       var btn = section.querySelector('.wg-more');
