@@ -1,0 +1,14 @@
+.git
+.DS_Store
+**/.DS_Store
+.assetsignore
+wrangler.jsonc
+README.md
+*.jsp
+node_modules
+src
+.wrangler
+package.json
+package-lock.json
+SETUP-GALLERY.md
+.dev.vars

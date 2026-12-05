@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>커스텀 갤러리 관리 | WIAWIS</title>
+  <link rel="stylesheet" href="admin.css?v=1.10.0">
+</head>
+<body>
+  <header class="top" hidden>
+    <div class="top-in">
+      <strong class="brand">WIAWIS <span>커스텀 갤러리 관리</span></strong>
+      <div class="who"><span id="who-name"></span><button type="button" class="btn ghost sm" id="btn-logout">로그아웃</button></div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <a href="#/list" data-tab="list">갤러리 글</a>
+      <a href="#/import" data-tab="import">기존 갤러리 가져오기</a>
+      <a href="#/logs" data-tab="logs">변경 기록</a>
+      <a href="#/users" data-tab="users" data-master>사용자 관리</a>
+      <a href="#/password" data-tab="password">내 비밀번호</a>
+    </nav>
+  </header>
+  <main id="view" class="wrap"></main>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="admin.js?v=1.10.0"></script>
+</body>
+</html>

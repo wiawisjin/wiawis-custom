@@ -1,7 +1,23 @@
 {
   "name": "wiawis-custom",
   "compatibility_date": "2026-01-27",
+  "main": "src/worker.js",
   "assets": {
-    "directory": "./"
+    "directory": "./",
+    "binding": "ASSETS",
+    // /api, /media 만 Worker 가 처리하고 나머지(커스터마이저·갤러리·관리자 화면)는 정적 파일로 바로 나감
+    "run_worker_first": ["/api/*", "/media/*"]
+  },
+  // ▼ Cloudflare 대시보드 > D1 에서 "wiawis-gallery" 데이터베이스를 만든 뒤, 그 ID 를 아래에 붙여 넣으세요.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "wiawis-gallery", "database_id": "291efc09-9929-418f-8765-7770917a43fb" }
+  ],
+  // ▼ Cloudflare 대시보드 > R2 에서 "wiawis-gallery" 버킷을 만드세요. (공개 설정 불필요)
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "wiawis-gallery" }
+  ],
+  "vars": {
+    "OLD_SITE_BASE": "https://www.wiawis.com"
   }
+  // 비밀값 ADMIN_INIT_PASSWORD 는 이 파일에 넣지 말고 대시보드 > 설정 > 변수 및 비밀 에 "비밀(Secret)"로 추가
 }
