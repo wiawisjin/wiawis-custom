@@ -107,7 +107,9 @@
     } catch (e) { /* 무시하고 상대 경로 사용 */ }
     return '.';
   })();
-  const BASE_URL = (isLocal || isGitHubPages)
+  // [v1.11.0] 사양 페이지(/d/코드)는 하위 주소라 상대 경로 '.' 이 맞지 않음 → 페이지가 기준 주소를 직접 알려 줌
+  const BASE_URL = (typeof window.WIAWIS_BASE_URL === 'string') ? window.WIAWIS_BASE_URL
+    : (isLocal || isGitHubPages)
     ? '.'  // 로컬 또는 GitHub Pages: 현재 폴더 기준
     : SCRIPT_BASE;  // 운영: app.js가 있는 곳 기준 (Cloudflare 주소)
   
@@ -115,6 +117,94 @@
   
   // 10분 단위 캐시 키
   const getCacheKey = () => Math.floor(Date.now() / 600000);
+
+  // ============================================
+  // [v1.11.0] 디자인 코드 (주문 연결용 숫자 26자리)
+  //  - 규칙은 js/design-code.js (서버 API 와 같은 파일)
+  //  - 홈페이지(wiawis.com)에 app.js 만 넣어도 되도록 필요할 때 스스로 불러옴
+  // ============================================
+  let DC = null;
+  function loadDesignCodeLib() {
+    if (window.WiawisDesignCode) { DC = window.WiawisDesignCode; return Promise.resolve(DC); }
+    return new Promise((resolve) => {
+      const s = document.createElement('script');
+      s.src = `${BASE_URL}/js/design-code.js?v=${(state.config && state.config.version) || ''}`;
+      s.onload = () => { DC = window.WiawisDesignCode || null; resolve(DC); };
+      s.onerror = () => { console.warn('design-code.js load failed'); resolve(null); };
+      document.head.appendChild(s);
+    });
+  }
+
+  // 현재 선택 → 코드 계산용 id 묶음
+  function selectionIds() {
+    const { model, pattern, style, logo } = state.selected;
+    if (!model || !pattern || !style || !style.main || !style.main.color) return null;
+    const part = (p) => (p && p.color ? { color: p.color.id, finish: p.finish || 'gloss' } : null);
+    return {
+      model: model.id,
+      pattern: pattern.id,
+      frameFinish: state.selected.frameFinish || 'gloss',
+      style: {
+        main: style.main.color.id,
+        sub: style.sub && style.sub.color ? style.sub.color.id : style.main.color.id,
+        seatpost: part(style.seatpost),
+        handlebar: part(style.handlebar)
+      },
+      logo: logo && logo.type && logo.color ? { type: logo.type.id, color: logo.color.id, finish: logo.finish } : null
+    };
+  }
+
+  function currentDesignCode() {
+    if (!DC) return null;
+    const sel = selectionIds();
+    return sel ? DC.encode(state.config, sel) : null;
+  }
+
+  // 코드 → 화면 선택값 (이미지까지 불러온 뒤 끝남)
+  async function applyDesignCode(input) {
+    if (!DC) await loadDesignCodeLib();
+    if (!DC) return { ok: false, message: '잠시 후 다시 시도해 주세요.' };
+    const r = DC.decode(state.config, input);
+    if (!r.ok) return r;
+    const cfg = state.config, s = r.sel;
+    const frame = (id) => cfg.colors.frame.find(c => c.id === id) || null;
+    const model = cfg.models.find(m => m.id === s.model);
+    const main = frame(s.style.main), sub = frame(s.style.sub);
+    const part = (p) => (p ? { color: frame(p.color), finish: p.finish, pearl: !!(frame(p.color) || {}).pearl }
+                           : { color: null, finish: s.frameFinish, pearl: false });
+    state.selected.model = model;
+    state.selected.pattern = { id: s.pattern, ...cfg.patterns[s.pattern] };
+    state.selected.frameFinish = s.frameFinish;
+    state.selected.style = {
+      main: { color: main, pearl: !!main.pearl },
+      sub: { color: sub, pearl: !!(sub && sub.pearl) },
+      seatpost: part(s.style.seatpost),
+      handlebar: part(s.style.handlebar)
+    };
+    state.selected.logo = s.logo
+      ? { type: cfg.logoTypes.find(t => t.id === s.logo.type), color: cfg.colors.logo.find(c => c.id === s.logo.color), finish: s.logo.finish }
+      : { type: null, color: null, finish: 'gloss' };
+    state.ui.activePart = 'main';
+    await preloadModelImages(model.id);
+    return r;
+  }
+
+  // 사양서(PDF)를 만들 때 한 번 집계 (인기 색·패턴 통계용. 개인정보 없음, 실패해도 무시)
+  function reportDesignIssued(code) {
+    try {
+      fetch(`${BASE_URL}/api/designs/${code}/issued`, { method: 'POST', mode: 'no-cors', keepalive: true }).catch(() => {});
+    } catch (e) { /* 무시 */ }
+  }
+
+  function showToast(msg) {
+    const el = document.createElement('div');
+    el.className = 'wc-toast';
+    el.setAttribute('role', 'status');
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.classList.add('out'), 3200);
+    setTimeout(() => el.remove(), 3700);
+  }
 
   // ============================================
   // 상태 관리
@@ -1428,7 +1518,23 @@
     },
     pearlNotice: { suffix: ' - 펄 적용 컬러', desc: '이 색상은 펄이 기본 적용입니다. 화면의 효과는 참고용입니다.' },
     logoGlossOnlyNotice: '크롬 골드·크롬 실버·홀로그램 로고는 유광으로만 제작되어 무광은 선택할 수 없습니다.',
-    carbonRepaintNotice: '카본 무늬 컬러는 재도장 시 프레임 상태에 따라 적용이 어려울 수 있어, 상담 후 안내해 드립니다.'
+    carbonRepaintNotice: '카본 무늬 컬러는 재도장 시 프레임 상태에 따라 적용이 어려울 수 있어, 상담 후 안내해 드립니다.',
+    // [v1.11.0] 디자인 코드
+    designCode: {
+      label: '디자인 코드',
+      hint: '대리점에서 주문할 때 이 코드를 알려 주세요. 코드만 있으면 같은 디자인을 다시 불러올 수 있습니다.',
+      copy: '복사',
+      copied: '복사했습니다',
+      loadTitle: '디자인 코드가 있으신가요?',
+      loadPlaceholder: '숫자 26자리 (예: 1010-2204-…)',
+      loadButton: '불러오기',
+      loading: '디자인을 불러오는 중…',
+      viewHeading: ['디자인 사양.', ' 디자인 코드로 확인한 사양입니다.'],
+      viewPrint: '사양서 인쇄 / PDF',
+      viewStart: '이 디자인으로 커스텀하기',
+      viewInvalid: '디자인 코드를 확인해 주세요.',
+      pdfNote: '대리점 주문 시 위 디자인 코드를 알려 주세요.'
+    }
   };
   // 유광 전용 전사 색: 크롬·홀로그램(type=effect) 또는 config에서 "glossOnly": true 지정한 색
   const isGlossOnlyLogo = (c) => !!(c && (c.type === 'effect' || c.glossOnly === true));
@@ -1444,7 +1550,7 @@
 
   // 단계 제목: "굵은 단어. 회색 문장" + 지금까지 고른 값
   function renderStepHeading(n) {
-    const H = T('headings.' + n) || ['', ''];
+    const H = (n === 4 && state.viewMode ? T('designCode.viewHeading') : T('headings.' + n)) || ['', ''];
     const { model, pattern } = state.selected;
     const vals = [n >= 2 && model ? model.name : null, n >= 3 && pattern ? pattern.name : null].filter(Boolean);
     return `<h2 class="step-title step-hl" data-step="${n}">${esc(H[0])}<span>${esc(H[1])}</span></h2>
@@ -1520,6 +1626,7 @@
             <a class="intro-cta ghost" href="${guidebookUrl}" target="_blank" rel="noopener">${esc(T('intro.guidebookButton'))}</a>
             <button class="btn-custom-start intro-cta">${esc(T('intro.startButton'))}</button>
           </div>
+          ${designCodeForm()}
         </section>
 
         <section class="intro-price">
@@ -1953,11 +2060,11 @@
       });
     
     return `
-      <div class="step-container step-4">
-        ${renderStepNav()}
+      <div class="step-container step-4${state.viewMode ? ' dc-view' : ''}">
+        ${state.viewMode ? '' : renderStepNav()}
         <div class="step-header">
           ${renderStepHeading(4)}
-          ${renderStepBar()}
+          ${state.viewMode ? '' : renderStepBar()}
         </div>
         
         <div class="step4-layout">
@@ -1983,7 +2090,7 @@
                       <span class="color-dot" style="background:${getColorCss(s.color)}"></span>
                       <span class="finish-text">${getFinishName(s.finish)}</span>
                       <span class="color-name">${s.color.name}${s.pearl ? ' <span class="pearl-badge">✨ 펄</span>' : ''}</span>
-                      <span class="pantone-code">(${getColorPantone(s.color)})</span>
+                      <span class="pantone-code">(${colorRef(s.color)})</span>
                     </div>
                   </div>
                 `).join('')}
@@ -2003,7 +2110,7 @@
                         <span class="color-dot" style="background:${getColorCss(logo.color)}"></span>
                         <span class="finish-text">${getFinishName(logo.finish)}</span>
                         <span class="color-name">${logo.color.name}</span>
-                        <span class="pantone-code">(${getColorPantone(logo.color)})</span>
+                        <span class="pantone-code">(${colorRef(logo.color)})</span>
                       ` : '<span class="color-name">-</span>'}
                     </div>
                   </div>
@@ -2011,6 +2118,17 @@
               </div>
             ` : ''}
             
+            ${designCodeBox()}
+
+            ${state.viewMode ? `
+            <div class="action-buttons">
+              <a class="btn-edit btn-link" href="${esc(customizerUrlFor(currentDesignCode()))}">
+                <span>${esc(T('designCode.viewStart'))}</span>
+              </a>
+              <button class="btn-pdf">
+                <span>${esc(T('designCode.viewPrint'))}</span>
+              </button>
+            </div>` : `
             <div class="action-buttons">
               <button class="btn-edit" data-step="3">
                 <span>디자인 수정하기</span>
@@ -2018,11 +2136,64 @@
               <button class="btn-pdf">
                 <span>디자인 사양서 다운로드</span>
               </button>
-            </div>
+            </div>`}
           </div>
         </div>
       </div>
     `;
+  }
+
+  // [v1.11.0] 색 옆 괄호: 사양 페이지(회계·조립용)는 색 번호, 손님 화면은 기존처럼 팬톤
+  function colorRef(color) {
+    if (state.viewMode && color && color.code != null) return 'No.' + String(color.code).padStart(3, '0');
+    return getColorPantone(color);
+  }
+  // 코드를 4자리 묶음으로 (줄바꿈은 묶음 사이에서만)
+  const codeGroupsHtml = (code) => DC.format(code).split('-').map(g => `<span class="dc-g">${g}</span>`).join('<span class="dc-sep">-</span><wbr>');
+
+  // [v1.11.0] 확인 화면의 디자인 코드 칸
+  function designCodeBox() {
+    const code = currentDesignCode();
+    if (!code) return '';
+    return `
+      <div class="design-code-box">
+        <div class="dc-head">
+          <h4>● ${esc(T('designCode.label'))}</h4>
+          <button type="button" class="btn-copy-code" data-code="${esc(code)}">${esc(T('designCode.copy'))}</button>
+        </div>
+        <p class="dc-value" translate="no">${codeGroupsHtml(code)}</p>
+        <p class="dc-hint">${esc(T('designCode.hint'))}</p>
+      </div>`;
+  }
+
+  // 사양 페이지(/d/코드)에서 '이 디자인으로 커스텀하기' 주소
+  function customizerUrlFor(code) {
+    const base = (typeof window !== 'undefined' && window.WIAWIS_CUSTOMIZER_URL) || `${BASE_URL}/`;
+    return code ? `${base}${base.indexOf('?') >= 0 ? '&' : '?'}d=${code}` : base;
+  }
+
+  // 사양 페이지에서 코드가 잘못됐을 때
+  function renderViewError(message) {
+    return `
+      <div class="step-container dc-view-error">
+        <h2 class="step-title">${esc(T('designCode.viewInvalid'))}</h2>
+        <p class="dc-error-msg">${esc(message || '')}</p>
+        ${designCodeForm()}
+      </div>`;
+  }
+
+  // 코드 입력 칸 (소개 화면·사양 페이지 오류 화면)
+  function designCodeForm() {
+    return `
+      <form class="dc-form" novalidate>
+        <label class="dc-form-title" for="dc-input">${esc(T('designCode.loadTitle'))}</label>
+        <div class="dc-form-row">
+          <input id="dc-input" class="dc-input" type="text" inputmode="numeric" autocomplete="off" spellcheck="false"
+                 maxlength="40" placeholder="${esc(T('designCode.loadPlaceholder'))}">
+          <button type="submit" class="dc-submit">${esc(T('designCode.loadButton'))}</button>
+        </div>
+        <p class="dc-form-msg" role="alert"></p>
+      </form>`;
   }
 
   // 메인 렌더
@@ -2104,7 +2275,8 @@
     
     let html = '';
     
-    switch (state.currentStep) {
+    if (state.viewMode && state.viewError) html = renderViewError(state.viewError);
+    else switch (state.currentStep) {
       case 0: html = renderStep0(); break;
       case 1: html = renderStep1(); break;
       case 2: html = renderStep2(); break;
@@ -2325,6 +2497,32 @@
     
     // PDF 다운로드
     container.querySelector('.btn-pdf')?.addEventListener('click', generatePDF);
+
+    // [v1.11.0] 디자인 코드 복사
+    container.querySelector('.btn-copy-code')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget, code = DC ? DC.format(btn.dataset.code) : btn.dataset.code;
+      let ok = false;
+      try { await navigator.clipboard.writeText(code); ok = true; } catch (err) {
+        const ta = document.createElement('textarea'); ta.value = code; document.body.appendChild(ta); ta.select();
+        try { ok = document.execCommand('copy'); } catch (e2) { /* 무시 */ } ta.remove();
+      }
+      if (ok) { btn.textContent = T('designCode.copied'); setTimeout(() => { btn.textContent = T('designCode.copy'); }, 1800); }
+    });
+
+    // [v1.11.0] 디자인 코드로 불러오기
+    container.querySelectorAll('.dc-form').forEach(form => {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const input = form.querySelector('.dc-input'), msg = form.querySelector('.dc-form-msg'), btn = form.querySelector('.dc-submit');
+        msg.textContent = T('designCode.loading'); msg.classList.remove('err'); btn.disabled = true;
+        const r = await applyDesignCode(input.value);
+        btn.disabled = false;
+        if (!r.ok) { msg.textContent = r.message; msg.classList.add('err'); input.focus(); return; }
+        state.viewError = null;
+        state.currentStep = 4;
+        render();
+      });
+    });
     
     // 디자인 수정하기 (Step 3으로)
     container.querySelector('.btn-edit')?.addEventListener('click', () => {
@@ -2365,6 +2563,15 @@
     }
     
     const frameFinish = state.selected.frameFinish || 'gloss';
+
+    // [v1.11.0] 디자인 코드
+    const designCode = currentDesignCode();
+    const codeHTML = designCode
+      ? '<div class="code-box"><span class="code-label">' + esc(T('designCode.label')) + '</span>' +
+        '<span class="code-value">' + DC.format(designCode) + '</span>' +
+        '<span class="code-note">' + esc(T('designCode.pdfNote')) + '</span></div>'
+      : '';
+    if (designCode && !state.viewMode) reportDesignIssued(designCode);
     
     // 스타일 HTML 미리 생성
     let styleItemsHTML = '';
@@ -2383,7 +2590,7 @@
         '<span class="part-name">' + part.name + '</span>' +
         '<div class="color-info">' +
         '<span class="color-dot" style="background:' + getColorCss(s.color) + ';"></span>' +
-        '<span>' + finishText + ' ' + s.color.name + pearlBadge + ' (' + getColorPantone(s.color) + ')</span>' +
+        '<span>' + finishText + ' ' + s.color.name + pearlBadge + ' (' + colorRef(s.color) + ')</span>' +
         '</div></div>';
     });
     
@@ -2393,7 +2600,7 @@
       const logoColorDot = logo.color ? 
         '<span class="color-dot" style="background:' + getColorCss(logo.color) + ';"></span>' : '';
       const logoColorText = logo.color ? 
-        getFinishName(logo.finish) + ' ' + logo.color.name + ' (' + getColorPantone(logo.color) + ')' : '-';
+        getFinishName(logo.finish) + ' ' + logo.color.name + ' (' + colorRef(logo.color) + ')' : '-';
       
       logoHTML = '<h2>로고타입</h2>' +
         '<div class="summary-item">' +
@@ -2430,12 +2637,17 @@
       '.color-dot{display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid #ccc;flex-shrink:0}' +
       '.pearl-badge{display:inline-block;background:linear-gradient(135deg,#ffd700,#ffec8b);color:#8b6914;font-size:9px;padding:1px 4px;border-radius:3px;margin-left:4px}' +
       '.note{margin-top:12px;padding:8px 10px;background:#f5f5f7;border-radius:6px;font-size:10px;color:#48484a;line-height:1.5}' +
+      '.code-box{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:10px 0 4px;padding:10px 12px;border:2px solid #222;border-radius:8px}' +
+      '.code-label{font-size:11px;font-weight:700}' +
+      '.code-value{font-size:18px;font-weight:700;letter-spacing:1px;font-family:Menlo,Consolas,monospace}' +
+      '.code-note{flex-basis:100%;font-size:10px;color:#555}' +
       '.footer{margin-top:20px;padding-top:10px;border-top:1px solid #eee;font-size:10px;color:#999;text-align:center}' +
       '@media print{body{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}.color-dot{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}' +
       '</style></head><body>' +
       '<div class="container">' +
       '<h1>WIAWIS Color Custom</h1>' +
       '<p class="subtitle">' + model.name + ' › ' + pattern.name + '</p>' +
+      codeHTML +
       imageHTML +
       '<div class="summary"><h2>스타일</h2>' + styleItemsHTML + logoHTML + '</div>' +
       (Object.keys(parts).some(function (k) { return !k.startsWith('_') && style[k] && isCarbonColor(style[k].color); })
@@ -2465,6 +2677,22 @@
       // config 로드
       state.config = await loadConfig();
       console.log('Config loaded:', state.config);
+      await loadDesignCodeLib();
+
+      // [v1.11.0] 사양 페이지(/d/코드) 또는 ?d=코드 로 들어온 경우 → 디자인을 채운 확인 화면
+      const viewCode = (typeof window !== 'undefined' && window.WIAWIS_VIEW_CODE) || null;
+      let urlCode = null;
+      try { urlCode = new URLSearchParams(location.search).get('d'); } catch (e) { /* 무시 */ }
+      if (viewCode != null) {
+        state.viewMode = true;
+        container.innerHTML = '<div class="loading">' + esc(T('designCode.loading')) + '</div>';
+        const r = await applyDesignCode(viewCode);
+        if (r.ok) state.currentStep = 4; else state.viewError = r.message;
+      } else if (urlCode) {
+        container.innerHTML = '<div class="loading">' + esc(T('designCode.loading')) + '</div>';
+        const r = await applyDesignCode(urlCode);
+        if (r.ok) state.currentStep = 4; else showToast(r.message);
+      }
       
       // 렌더링
       render();

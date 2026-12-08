@@ -15,6 +15,8 @@
  */
 
 import { parseOldList, parseOldPhotos, stripTags } from './old-site.js';
+import CONFIG from '../config.json';
+import DC from '../js/design-code.js';   // 디자인 코드 규칙 (커스터마이저와 같은 파일)
 
 const MASTER_ID = 'wiawisjin';
 const SESSION_HOURS = 12;
@@ -69,6 +71,14 @@ const SCHEMA = [
      action TEXT NOT NULL,
      target TEXT,
      detail TEXT)`,
+  // [v1.11.0] 디자인 코드 발급 집계 (사양서를 만든 횟수). 코드·모델·패턴·횟수만, 개인정보 없음
+  `CREATE TABLE IF NOT EXISTS design_stats (
+     code TEXT PRIMARY KEY,
+     model TEXT NOT NULL,
+     pattern TEXT NOT NULL,
+     count INTEGER NOT NULL DEFAULT 0,
+     first_at TEXT NOT NULL,
+     last_at TEXT NOT NULL)`,
 ];
 
 let schemaReady = false;
@@ -523,10 +533,53 @@ async function apiImport(req, env, url, sub) {
   throw new HttpError(404, '없는 주소입니다.');
 }
 
+// ---------- [v1.11.0] 디자인 코드 (주문 연결) ----------
+// 설계: 프로젝트 문서 claude/design-code-api.md
+const DESIGN_CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+};
+
+// GET /api/designs/{코드} — 사양 조회 (공개, 읽기 전용)
+function apiDesign(code, url) {
+  const r = DC.decode(CONFIG, code);
+  if (!r.ok) {
+    return json({ ok: false, error: r.error, message: r.message, messageEn: r.messageEn }, 400, DESIGN_CORS);
+  }
+  return json({ ok: true, ...r.spec, viewUrl: `${url.origin}/d/${r.code}` }, 200, {
+    ...DESIGN_CORS,
+    'Cache-Control': 'public, max-age=86400',
+  });
+}
+
+// POST /api/designs/{코드}/issued — 사양서를 만들 때 +1 (같은 접속의 짧은 반복은 무시)
+const recentIssued = new Map();     // 이 서버 인스턴스 메모리에만 잠깐 (저장 안 함)
+async function apiDesignIssued(code, req, env) {
+  const r = DC.decode(CONFIG, code);
+  if (!r.ok) return new Response(null, { status: 400, headers: DESIGN_CORS });
+  const who = await sha256Hex((req.headers.get('CF-Connecting-IP') || '') + '|' + r.code);
+  const now = Date.now();
+  if (recentIssued.size > 5000) recentIssued.clear();
+  if (now - (recentIssued.get(who) || 0) < 10 * 60 * 1000) return new Response(null, { status: 204, headers: DESIGN_CORS });
+  recentIssued.set(who, now);
+  const at = nowIso();
+  await env.DB.prepare(
+    `INSERT INTO design_stats (code, model, pattern, count, first_at, last_at) VALUES (?, ?, ?, 1, ?, ?)
+     ON CONFLICT(code) DO UPDATE SET count = count + 1, last_at = excluded.last_at`
+  ).bind(r.code, r.sel.model, r.sel.pattern, at, at).run();
+  return new Response(null, { status: 204, headers: DESIGN_CORS });
+}
+
 // ---------- 라우팅 ----------
 async function handleApi(req, env, url) {
   const p = url.pathname.replace(/\/+$/, '');
   if (req.method === 'OPTIONS' && p.startsWith('/api/gallery')) return new Response(null, { status: 204, headers: PUBLIC_CORS });
+  if (req.method === 'OPTIONS' && p.startsWith('/api/designs/')) return new Response(null, { status: 204, headers: DESIGN_CORS });
+
+  // 디자인 코드 사양 조회는 DB 가 필요 없음
+  let d = p.match(/^\/api\/designs\/([\d-]+)$/);
+  if (d && req.method === 'GET') return apiDesign(d[1], url);
 
   await ensureSchema(env);
 
@@ -534,6 +587,8 @@ async function handleApi(req, env, url) {
   if (p === '/api/gallery' && req.method === 'GET') return apiPublicList(url, env);
   let m = p.match(/^\/api\/gallery\/(\d+)$/);
   if (m && req.method === 'GET') return apiPublicItem(+m[1], url, env);
+  d = p.match(/^\/api\/designs\/([\d-]+)\/issued$/);
+  if (d && req.method === 'POST') return apiDesignIssued(d[1], req, env);
 
   if (!p.startsWith('/api/admin')) throw new HttpError(404, '없는 주소입니다.');
 
@@ -593,10 +648,18 @@ export default {
       if (url.pathname.startsWith('/media/') && (req.method === 'GET' || req.method === 'HEAD')) {
         return await serveMedia(decodeURIComponent(url.pathname.slice(7)), req, env, ctx);
       }
+      // [v1.11.0] 사양 페이지 /d/{코드} → d/index.html (코드는 페이지가 주소에서 읽음)
+      if (/^\/d\/[\d-]*\/?$/.test(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')) {
+        const page = await env.ASSETS.fetch(new Request(new URL('/d/', url), req));
+        const res = new Response(page.body, page);
+        res.headers.set('Cache-Control', 'no-cache');
+        res.headers.set('X-Robots-Tag', 'noindex');
+        return res;
+      }
       return env.ASSETS.fetch(req);
     } catch (err) {
       if (err instanceof HttpError) {
-        const pub = url.pathname.startsWith('/api/gallery') ? PUBLIC_CORS : {};
+        const pub = url.pathname.startsWith('/api/gallery') ? PUBLIC_CORS : url.pathname.startsWith('/api/designs') ? DESIGN_CORS : {};
         return json({ error: err.message }, err.status, pub);
       }
       console.error(err);
