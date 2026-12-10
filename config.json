@@ -2098,7 +2098,7 @@
     }
   },
   "background": "#faf8f4",
-  "version": "1.11.0",
+  "version": "1.11.1",
   "buildDate": "2026-12-08",
   "_blankSlots": {
     "_comment": "빈 번호 - 나중에 채울 자리. 채워지면 paint-{n}/decal-{n} id로 추가",
