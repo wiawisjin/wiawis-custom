@@ -162,7 +162,10 @@
       "description": "거친 산악 지형을 빠르게 오르고 부드럽게 내려올 수 있는 하드테일 XC 바이크",
       "patterns": [
         "single",
-        "double1"
+        "double1",
+        "double2",
+        "fade1",
+        "fade2"
       ],
       "parts": [
         "main",
@@ -2098,7 +2101,7 @@
     }
   },
   "background": "#faf8f4",
-  "version": "1.11.1",
+  "version": "1.11.2",
   "buildDate": "2026-12-08",
   "_blankSlots": {
     "_comment": "빈 번호 - 나중에 채울 자리. 채워지면 paint-{n}/decal-{n} id로 추가",
