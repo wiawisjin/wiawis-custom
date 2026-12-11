@@ -13,3 +13,6 @@ package-lock.json
 SETUP-GALLERY.md
 .dev.vars
 .gitignore
+functions
+scripts
+dist
