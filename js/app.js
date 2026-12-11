@@ -124,6 +124,26 @@
   //  - 홈페이지(wiawis.com)에 app.js 만 넣어도 되도록 필요할 때 스스로 불러옴
   // ============================================
   let DC = null;
+  // 사양서 QR (config.designCode.showQr 일 때만, 회사 도메인 연결 후 켬) — js/vendor/qrcode.js (MIT, Kazuhiko Arase)
+  function loadQrLib() {
+    if (window.qrcode || !(state.config && state.config.designCode && state.config.designCode.showQr)) return Promise.resolve();
+    return new Promise((resolve) => {
+      const s = document.createElement('script');
+      s.src = `${BASE_URL}/js/vendor/qrcode.js?v=${state.config.version || ''}`;
+      s.onload = s.onerror = () => resolve();
+      document.head.appendChild(s);
+    });
+  }
+  function designQrSvg(code) {
+    const dc = state.config && state.config.designCode;
+    if (!code || !dc || !dc.showQr || !dc.viewBase || typeof window.qrcode !== 'function') return '';
+    try {
+      const qr = window.qrcode(0, 'M');
+      qr.addData(dc.viewBase + code);
+      qr.make();
+      return qr.createSvgTag({ cellSize: 3, margin: 0, scalable: true });
+    } catch (e) { return ''; }
+  }
   function loadDesignCodeLib() {
     if (window.WiawisDesignCode) { DC = window.WiawisDesignCode; return Promise.resolve(DC); }
     return new Promise((resolve) => {
@@ -2566,10 +2586,12 @@
 
     // [v1.11.0] 디자인 코드
     const designCode = currentDesignCode();
+    const qrSvg = designQrSvg(designCode);
     const codeHTML = designCode
-      ? '<div class="code-box"><span class="code-label">' + esc(T('designCode.label')) + '</span>' +
+      ? '<div class="code-box"><div class="code-text"><span class="code-label">' + esc(T('designCode.label')) + '</span>' +
         '<span class="code-value">' + DC.format(designCode) + '</span>' +
-        '<span class="code-note">' + esc(T('designCode.pdfNote')) + '</span></div>'
+        '<span class="code-note">' + esc(T('designCode.pdfNote')) + (qrSvg ? ' QR을 찍으면 사양 페이지가 열립니다.' : '') + '</span></div>' +
+        (qrSvg ? '<div class="code-qr">' + qrSvg + '</div>' : '') + '</div>'
       : '';
     if (designCode && !state.viewMode) reportDesignIssued(designCode);
     
@@ -2637,7 +2659,9 @@
       '.color-dot{display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid #ccc;flex-shrink:0}' +
       '.pearl-badge{display:inline-block;background:linear-gradient(135deg,#ffd700,#ffec8b);color:#8b6914;font-size:9px;padding:1px 4px;border-radius:3px;margin-left:4px}' +
       '.note{margin-top:12px;padding:8px 10px;background:#f5f5f7;border-radius:6px;font-size:10px;color:#48484a;line-height:1.5}' +
-      '.code-box{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:10px 0 4px;padding:10px 12px;border:2px solid #222;border-radius:8px}' +
+      '.code-box{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 4px;padding:10px 12px;border:2px solid #222;border-radius:8px}' +
+      '.code-text{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}' +
+      '.code-qr{flex:0 0 72px;width:72px;height:72px}.code-qr svg{width:72px;height:72px;display:block}' +
       '.code-label{font-size:11px;font-weight:700}' +
       '.code-value{font-size:18px;font-weight:700;letter-spacing:1px;font-family:Menlo,Consolas,monospace}' +
       '.code-note{flex-basis:100%;font-size:10px;color:#555}' +
@@ -2678,6 +2702,7 @@
       state.config = await loadConfig();
       console.log('Config loaded:', state.config);
       await loadDesignCodeLib();
+      loadQrLib();
 
       // [v1.11.0] 사양 페이지(/d/코드) 또는 ?d=코드 로 들어온 경우 → 디자인을 채운 확인 화면
       const viewCode = (typeof window !== 'undefined' && window.WIAWIS_VIEW_CODE) || null;

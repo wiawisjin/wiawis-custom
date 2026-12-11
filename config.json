@@ -2085,7 +2085,7 @@
       "matte": 2
     },
     "viewBase": "https://custom.wiawis.com/d/",
-    "showQr": false
+    "showQr": true
   },
   "overlays": {
     "_comment": "모델 폴더 기준 상대경로 — assets/models/{모델}/overlays/... , intensity 미지정 시 1 (PNG 알파에 강도 내장)",
@@ -2101,7 +2101,7 @@
     }
   },
   "background": "#faf8f4",
-  "version": "1.11.2",
+  "version": "1.11.3",
   "buildDate": "2026-12-08",
   "_blankSlots": {
     "_comment": "빈 번호 - 나중에 채울 자리. 채워지면 paint-{n}/decal-{n} id로 추가",
